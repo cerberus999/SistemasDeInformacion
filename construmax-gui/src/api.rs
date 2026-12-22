@@ -121,6 +121,8 @@ struct Problema {
 pub struct Cliente {
     base: String,
     agente: ureq::Agent,
+    /// Agente con timeout largo: la consulta al asistente espera al modelo de IA (puede tardar decenas de segundos).
+    agente_ia: ureq::Agent,
 }
 
 impl Cliente {
@@ -129,7 +131,11 @@ impl Cliente {
             .timeout_connect(Duration::from_secs(4))
             .timeout(Duration::from_secs(15))
             .build();
-        Self { base: base.trim_end_matches('/').to_string(), agente }
+        let agente_ia = ureq::AgentBuilder::new()
+            .timeout_connect(Duration::from_secs(4))
+            .timeout(Duration::from_secs(150))
+            .build();
+        Self { base: base.trim_end_matches('/').to_string(), agente, agente_ia }
     }
 
     pub fn base(&self) -> &str {
@@ -202,7 +208,7 @@ impl Cliente {
     }
 
     pub fn consultar_asistente(&self, req: &AsistenteReq) -> Result<AsistenteResp, ApiError> {
-        self.leer(self.agente.post(&self.url("/api/asistente/consultar")).send_json(req))
+        self.leer(self.agente_ia.post(&self.url("/api/asistente/consultar")).send_json(req))
     }
 
     fn leer<T: for<'de> Deserialize<'de>>(&self, r: Result<ureq::Response, ureq::Error>) -> Result<T, ApiError> {
