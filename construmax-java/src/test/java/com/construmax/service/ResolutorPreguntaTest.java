@@ -9,8 +9,12 @@ import com.construmax.repository.AlmacenRepository;
 import com.construmax.repository.ProductoRepository;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unitaria")
+@DisplayName("[UNITARIA] Resolución de producto y almacén en la pregunta (RF-16)")
 class ResolutorPreguntaTest {
     private ResolutorPregunta r;
 

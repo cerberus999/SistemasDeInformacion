@@ -35,6 +35,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -45,6 +47,8 @@ import org.springframework.test.util.ReflectionTestUtils;
  * con repositorios JPA simulados y un servidor OpenAI-compatible local simulado.
  * Comprueba que IA y fallback conservan la MISMA instantánea del motor.
  */
+@Tag("integracion")
+@DisplayName("[INTEGRACION] Asistente + motor con proveedor IA simulado (RF-16/RF-17)")
 class AsistenteIntegracionTest {
 
     private static final String CORTE = "2026-12-11T18:00:00-04:00";

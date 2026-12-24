@@ -29,4 +29,29 @@ public interface ProductoRepository extends JpaRepository<Producto, String> {
             ORDER BY p.sku
             """)
     java.util.List<Producto> findActivosConUnidad();
+
+    /** Todos los productos (activos e inactivos) con categoría y unidad, ordenados por SKU. */
+    @Query("""
+            SELECT p FROM Producto p
+            LEFT JOIN FETCH p.categoria
+            LEFT JOIN FETCH p.unidadMedida
+            ORDER BY p.sku
+            """)
+    java.util.List<Producto> findTodosConRelaciones();
+
+    /**
+     * Registros que referencian al SKU. Con referencias el producto no se borra: se desactiva,
+     * para conservar el historial (movimientos, existencias, órdenes, recepciones, parámetros).
+     */
+    @Query(value = """
+            SELECT (SELECT COUNT(*) FROM movimiento_inventario WHERE sku = :sku)
+                 + (SELECT COUNT(*) FROM existencia            WHERE sku = :sku)
+                 + (SELECT COUNT(*) FROM linea_orden           WHERE sku = :sku)
+                 + (SELECT COUNT(*) FROM linea_recepcion       WHERE sku = :sku)
+                 + (SELECT COUNT(*) FROM parametro_reposicion  WHERE sku = :sku)
+                 + (SELECT COUNT(*) FROM alerta                WHERE sku = :sku)
+                 + (SELECT COUNT(*) FROM conteo_fisico         WHERE sku = :sku)
+                 + (SELECT COUNT(*) FROM sugerencia_reposicion WHERE sku = :sku)
+            """, nativeQuery = true)
+    long contarReferencias(@Param("sku") String sku);
 }

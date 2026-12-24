@@ -4,6 +4,7 @@
 
 mod api;
 mod app;
+mod gestion;
 mod sim_ui;
 mod simulacion;
 mod validation;

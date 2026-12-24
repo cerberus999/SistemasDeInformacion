@@ -28,13 +28,21 @@ public class ExistenciaController {
 
     /**
      * Devuelve el saldo almacenado. Disponible = físico - comprometidos; la alerta de
-     * reposición se activa con disponible <= punto de pedido (RN-05).
+     * reposición se activa con físico <= punto de pedido (RN-06).
      */
+    /** Saldo y alerta de todos los productos activos de un almacén (pantalla de inventario y alertas). */
+    @GetMapping
+    @Operation(summary = "Listar existencias de un almacén con su alerta de stock")
+    public java.util.List<ExistenciaDTO> listar(
+            @RequestParam(value = "almacenId", required = false) String almacenId) {
+        return existenciaService.listarPorAlmacen(almacenId);
+    }
+
     @GetMapping("/{sku}")
     @Operation(
         summary     = "Consultar existencia de un producto",
         description = "Retorna el saldo físico almacenado, comprometidos, disponible "
-                    + "y si el stock disponible está en zona de alerta de reposición (RN-05)."
+                    + "y si el stock físico está en zona de alerta de reposición (RN-06)."
     )
     @ApiResponses({
         @ApiResponse(responseCode = "200",

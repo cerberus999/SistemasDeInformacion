@@ -14,10 +14,14 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /** Pregunta general "¿qué debemos reponer?": motor real por producto, resolutor y motor de BD simulados. */
+@Tag("integracion")
+@DisplayName("[INTEGRACION] Asistente: pregunta general sobre el catálogo (RF-16)")
 class AsistenteCatalogoTest {
     private static final String CORTE = "2026-12-11T18:00:00-04:00";
     private AsistenteService asistente;

@@ -5,8 +5,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.construmax.dto.ReposicionResponseDTO;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("unitaria")
+@DisplayName("[UNITARIA] Motor de reposición aislado (M01-M05, RF-14/RN-06)")
 class ReposicionServiceTest {
 
     private ReposicionResponseDTO calc(BigDecimal fis, BigDecimal comp, BigDecimal ent, String d, int L, String ss, int R, String min, String mul) {

@@ -16,6 +16,8 @@ import com.construmax.service.ReposicionService;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -29,6 +31,8 @@ import org.springframework.test.web.servlet.MockMvc;
  * serialización JSON y manejo de errores. Servicios simulados (la integración
  * de servicios reales se cubre en AsistenteIntegracionTest).
  */
+@Tag("funcional")
+@DisplayName("[FUNCIONAL] Rutas del motor y asistente con servicios simulados (A5)")
 @WebMvcTest(controllers = {ReposicionController.class, AsistenteController.class})
 @Import(GlobalExceptionHandler.class)
 class ApiFuncionalTest {
@@ -87,7 +91,7 @@ class ApiFuncionalTest {
                 .validacionIa(false).build();
         when(asistenteService.consultar(any(AsistenteRequestDTO.class))).thenReturn(a);
 
-        mvc.perform(post("/api/asistente/consultar").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/asistente/consultar").header("X-Rol", "COMPRAS").contentType(MediaType.APPLICATION_JSON).content("""
                 {"tipoConsulta":"REPOSICION","sku":"P003","almacenId":"Central",
                  "simularFalloIa":true,"corte":"2026-12-11T18:00:00-04:00"}
                 """))
@@ -106,7 +110,7 @@ class ApiFuncionalTest {
         when(asistenteService.consultar(any(AsistenteRequestDTO.class))).thenReturn(
                 AsistenteResponseDTO.builder().modo("LOCAL_ERROR_FUENTE")
                         .respuesta("Indique tipoConsulta=EXISTENCIA o REPOSICION").build());
-        mvc.perform(post("/api/asistente/consultar").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/asistente/consultar").header("X-Rol", "COMPRAS").contentType(MediaType.APPLICATION_JSON).content("""
                 {"tipoConsulta":"","sku":"P003","almacenId":"Central"}
                 """))
                 .andExpect(status().isOk())

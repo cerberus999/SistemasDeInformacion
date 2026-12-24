@@ -26,13 +26,40 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     /** Devuelve 409 con el código de negocio en la extensión del ProblemDetail. */
-    @ExceptionHandler({ExcedePendienteException.class, ClaveReutilizadaException.class})
+    @ExceptionHandler({ExcedePendienteException.class, ClaveReutilizadaException.class, ConflictoException.class})
     public ProblemDetail handleConflict(NegocioException ex) {
         log.warn("Conflicto de negocio [{}]: {}", ex.getCodigo(), ex.getMessage());
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         pd.setType(URI.create("urn:construmax:error:" + ex.getCodigo().toLowerCase()));
         pd.setTitle(ex.getCodigo());
         pd.setProperty("codigo", ex.getCodigo());
+        pd.setProperty("timestamp", OffsetDateTime.now().toString());
+        return pd;
+    }
+
+    /** Rol sin permiso: 403 con código ACCESO_DENEGADO. */
+    @ExceptionHandler(AccesoDenegadoException.class)
+    public ProblemDetail handleAccesoDenegado(AccesoDenegadoException ex) {
+        log.warn("Acceso denegado: {}", ex.getMessage());
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
+        pd.setType(URI.create("urn:construmax:error:acceso_denegado"));
+        pd.setTitle(ex.getCodigo());
+        pd.setProperty("codigo", ex.getCodigo());
+        pd.setProperty("timestamp", OffsetDateTime.now().toString());
+        return pd;
+    }
+
+    /**
+     * Una restricción de la base rechazó la escritura (p. ej. dos altas simultáneas del mismo SKU
+     * o la misma clave de idempotencia). Se responde 409 sin exponer el detalle SQL.
+     */
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ProblemDetail handleIntegridad(org.springframework.dao.DataIntegrityViolationException ex) {
+        log.warn("Violación de integridad: {}", ex.getMostSpecificCause().getMessage());
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "La operación viola una restricción de integridad de la base de datos (registro duplicado o referenciado).");
+        pd.setTitle("INTEGRIDAD_DATOS");
+        pd.setProperty("codigo", "INTEGRIDAD_DATOS");
         pd.setProperty("timestamp", OffsetDateTime.now().toString());
         return pd;
     }

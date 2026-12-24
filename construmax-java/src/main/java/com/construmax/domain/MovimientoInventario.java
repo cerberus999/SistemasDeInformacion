@@ -57,6 +57,14 @@ public class MovimientoInventario {
     @Column(name = "idempotency_key", nullable = false, unique = true, length = 64)
     private String idempotencyKey;
 
+    /** Usuario que registró el movimiento (RF-08, V6). */
+    @Column(nullable = false, length = 100)
+    private String usuario;
+
+    /** Quién autorizó el ajuste (RF-11, RN-05, V6). Obligatorio en AJUSTE. */
+    @Column(name = "autorizado_por", length = 100)
+    private String autorizadoPor;
+
     /** Fecha y hora del movimiento. */
     @Column(nullable = false, columnDefinition = "TIMESTAMPTZ DEFAULT NOW()")
     @Builder.Default

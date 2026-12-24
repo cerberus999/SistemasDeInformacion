@@ -158,6 +158,49 @@ pub fn parse_cantidad(txt: &str) -> Result<i64, String> {
     Ok(milli)
 }
 
+/// Cantidad de un AJUSTE: admite signo (`-2` faltante, `3` o `+3` sobrante) pero no cero (RF-11).
+pub fn parse_cantidad_ajuste(txt: &str) -> Result<i64, String> {
+    let t = txt.trim();
+    let (neg, resto) = match t.strip_prefix('-') {
+        Some(r) => (true, r),
+        None => (false, t.strip_prefix('+').unwrap_or(t)),
+    };
+    let m = parse_cantidad(resto).map_err(|e| if resto.trim().is_empty() { "Ingrese la cantidad del ajuste (ej.: -2 o 3).".to_string() } else { e })?;
+    Ok(if neg { -m } else { m })
+}
+
+/// Valor no negativo (admite 0), p. ej. el punto de pedido.
+pub fn parse_no_negativo(txt: &str) -> Result<i64, String> {
+    let t = txt.trim();
+    if t.starts_with('-') {
+        return Err("No puede ser negativo.".into());
+    }
+    if !t.is_empty() && t.replace(',', ".").chars().all(|c| c == '0' || c == '.') {
+        return Ok(0);
+    }
+    parse_cantidad(t).map_err(|e| if t.is_empty() { "Ingrese un valor (0 o más).".into() } else { e })
+}
+
+/// SKU: 1 a 20 caracteres, letras, dígitos y guiones; se normaliza a mayúsculas (RF-01).
+pub fn validar_sku(txt: &str) -> Result<String, String> {
+    let t = txt.trim();
+    if t.is_empty() {
+        return Err("Ingrese el SKU.".into());
+    }
+    if t.chars().count() > 20 {
+        return Err("Máximo 20 caracteres.".into());
+    }
+    if !t.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return Err("Solo letras, dígitos y guiones.".into());
+    }
+    Ok(t.to_uppercase())
+}
+
+/// Milésimas -> número JSON exacto para enviar a la API.
+pub fn milli_a_json(m: i64) -> serde_json::Number {
+    fmt_milli(m).parse().expect("fmt_milli produce un decimal válido")
+}
+
 /// Milésimas -> texto sin ceros sobrantes (`18000` -> `18`, `18500` -> `18.5`).
 pub fn fmt_milli(m: i64) -> String {
     let signo = if m < 0 { "-" } else { "" };
@@ -321,5 +364,37 @@ mod tests {
         assert_eq!(civil_desde_dias(20_800), (2026, 12, 13));
         assert_eq!(civil_desde_dias(20_804), (2026, 12, 17));
         assert_eq!(civil_desde_dias(19_782), (2024, 2, 29)); // año bisiesto
+    }
+
+    #[test]
+    fn ajuste_con_signo() {
+        assert_eq!(parse_cantidad_ajuste("-2"), Ok(-2_000));
+        assert_eq!(parse_cantidad_ajuste("+3,5"), Ok(3_500));
+        assert_eq!(parse_cantidad_ajuste("4"), Ok(4_000));
+        for malo in ["", "0", "-0", "--2", "-", "abc"] {
+            assert!(parse_cantidad_ajuste(malo).is_err(), "{malo}");
+        }
+    }
+
+    #[test]
+    fn punto_de_pedido_admite_cero() {
+        assert_eq!(parse_no_negativo("0"), Ok(0));
+        assert_eq!(parse_no_negativo("15"), Ok(15_000));
+        assert!(parse_no_negativo("-1").is_err());
+        assert!(parse_no_negativo("").is_err());
+    }
+
+    #[test]
+    fn sku_normalizado() {
+        assert_eq!(validar_sku(" p010 "), Ok("P010".into()));
+        assert!(validar_sku("").is_err());
+        assert!(validar_sku("P 01").is_err());
+        assert!(validar_sku(&"A".repeat(21)).is_err());
+    }
+
+    #[test]
+    fn json_exacto() {
+        assert_eq!(milli_a_json(-2_000).to_string(), "-2");
+        assert_eq!(milli_a_json(18_500).to_string(), "18.5");
     }
 }

@@ -43,7 +43,7 @@ public class ExistenciaService {
     /**
      * Devuelve el saldo de un producto en un almacén (por defecto "Central"). Si no hay registro
      * devuelve saldo cero, porque un producto activo puede no haber recibido stock. La alerta de
-     * reposición se activa con disponible <= punto de pedido (RN-05).
+     * reposición se activa con físico <= punto de pedido (RN-06).
      *
      * @throws EntityNotFoundException si el SKU no existe
      */
@@ -106,7 +106,28 @@ public class ExistenciaService {
         return mapToDTO(producto, existencia);
     }
 
-    /** Arma el DTO; la alerta de reposición se activa con disponible <= punto de pedido (RN-05). */
+    /**
+     * Regla de alerta de stock (A4 P5, RN-06): físico <= punto de pedido. Es la misma regla que usa
+     * el motor de reposición (alertaStock); antes esta consulta usaba el disponible (defecto D-01).
+     */
+    public static boolean hayAlerta(BigDecimal fisico, BigDecimal puntoPedido) {
+        return fisico != null && puntoPedido != null && fisico.compareTo(puntoPedido) <= 0;
+    }
+
+    /** Saldo de todos los productos activos en un almacén, con su alerta (pantalla de inventario). */
+    @Transactional(readOnly = true)
+    public java.util.List<ExistenciaDTO> listarPorAlmacen(String almacenId) {
+        String almacen = almacenId != null ? almacenId : ALMACEN_DEFAULT;
+        if (!almacenRepo.existsById(almacen)) {
+            throw new EntityNotFoundException("Almacén no encontrado: " + almacen);
+        }
+        return productoRepo.findActivosConUnidad().stream()
+                .map(p -> mapToDTO(p, existenciaRepo.findBySkuAndAlmacen(p.getSku(), almacen)
+                        .orElseGet(() -> existenciaCero(p, almacen))))
+                .toList();
+    }
+
+    /** Arma el DTO con la alerta de stock (físico <= punto de pedido). */
     private ExistenciaDTO mapToDTO(Producto producto, Existencia existencia) {
         BigDecimal disponible = existencia.getDisponible();
         BigDecimal puntoPedido = producto.getPuntoPedido();
@@ -119,7 +140,8 @@ public class ExistenciaService {
                 .comprometidos(existencia.getComprometidos())
                 .disponible(disponible)
                 .puntoPedido(puntoPedido)
-                .alertaReposicion(disponible.compareTo(puntoPedido) <= 0)
+                .unidad(producto.getUnidadMedida() != null ? producto.getUnidadMedida().getNombre() : null)
+                .alertaReposicion(hayAlerta(existencia.getFisico(), puntoPedido))
                 .build();
     }
 

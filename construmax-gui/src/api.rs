@@ -70,6 +70,8 @@ pub struct Existencia {
     pub comprometidos: f64,
     pub disponible: f64,
     pub punto_pedido: f64,
+    #[serde(default)]
+    pub unidad: Option<String>,
     pub alerta_reposicion: bool,
 }
 
@@ -123,6 +125,8 @@ pub struct Cliente {
     agente: ureq::Agent,
     /// Agente con timeout largo: la consulta al asistente espera al modelo de IA (puede tardar decenas de segundos).
     agente_ia: ureq::Agent,
+    /// Rol declarado por el usuario (cabecera X-Rol). La API decide qué permite cada rol.
+    rol: String,
 }
 
 impl Cliente {
@@ -135,11 +139,19 @@ impl Cliente {
             .timeout_connect(Duration::from_secs(4))
             .timeout(Duration::from_secs(150))
             .build();
-        Self { base: base.trim_end_matches('/').to_string(), agente, agente_ia }
+        Self { base: base.trim_end_matches('/').to_string(), agente, agente_ia, rol: "ALMACEN".into() }
     }
 
     pub fn base(&self) -> &str {
         &self.base
+    }
+
+    pub fn rol(&self) -> &str {
+        &self.rol
+    }
+
+    pub fn fijar_rol(&mut self, rol: &str) {
+        self.rol = rol.to_string();
     }
 
     fn url(&self, ruta: &str) -> String {
@@ -208,7 +220,72 @@ impl Cliente {
     }
 
     pub fn consultar_asistente(&self, req: &AsistenteReq) -> Result<AsistenteResp, ApiError> {
-        self.leer(self.agente_ia.post(&self.url("/api/asistente/consultar")).send_json(req))
+        self.leer(self.agente_ia.post(&self.url("/api/asistente/consultar")).set("X-Rol", &self.rol).send_json(req))
+    }
+
+    // ---- A6: catálogo, proveedores, movimientos e inventario ----
+
+    /// `GET /api/productos?incluirInactivos=true`: catálogo completo con estado.
+    pub fn productos_todos(&self) -> Result<Vec<ProductoDet>, ApiError> {
+        self.leer(self.agente.get(&self.url("/api/productos")).query("incluirInactivos", "true").call())
+    }
+
+    pub fn crear_producto(&self, p: &ProductoReq) -> Result<ProductoDet, ApiError> {
+        self.leer(self.agente.post(&self.url("/api/productos")).send_json(p))
+    }
+
+    pub fn actualizar_producto(&self, sku: &str, p: &ProductoReq) -> Result<ProductoDet, ApiError> {
+        self.leer(self.agente.put(&self.url(&format!("/api/productos/{sku}"))).send_json(p))
+    }
+
+    pub fn estado_producto(&self, sku: &str, estado: &str) -> Result<ProductoDet, ApiError> {
+        self.leer(self.agente.request("PATCH", &self.url(&format!("/api/productos/{sku}/estado"))).send_json(json!({ "estado": estado })))
+    }
+
+    pub fn eliminar_producto(&self, sku: &str) -> Result<Operacion, ApiError> {
+        self.leer(self.agente.delete(&self.url(&format!("/api/productos/{sku}"))).call())
+    }
+
+    pub fn unidades(&self) -> Result<Vec<CatalogoItem>, ApiError> {
+        self.leer(self.agente.get(&self.url("/api/unidades")).call())
+    }
+
+    pub fn categorias(&self) -> Result<Vec<CatalogoItem>, ApiError> {
+        self.leer(self.agente.get(&self.url("/api/categorias")).call())
+    }
+
+    pub fn proveedores(&self) -> Result<Vec<Proveedor>, ApiError> {
+        self.leer(self.agente.get(&self.url("/api/proveedores")).call())
+    }
+
+    pub fn crear_proveedor(&self, p: &ProveedorReq) -> Result<Proveedor, ApiError> {
+        self.leer(self.agente.post(&self.url("/api/proveedores")).send_json(p))
+    }
+
+    pub fn actualizar_proveedor(&self, id: i32, p: &ProveedorReq) -> Result<Proveedor, ApiError> {
+        self.leer(self.agente.put(&self.url(&format!("/api/proveedores/{id}"))).send_json(p))
+    }
+
+    pub fn estado_proveedor(&self, id: i32, estado: &str) -> Result<Proveedor, ApiError> {
+        self.leer(self.agente.request("PATCH", &self.url(&format!("/api/proveedores/{id}/estado"))).send_json(json!({ "estado": estado })))
+    }
+
+    pub fn eliminar_proveedor(&self, id: i32) -> Result<Operacion, ApiError> {
+        self.leer(self.agente.delete(&self.url(&format!("/api/proveedores/{id}"))).call())
+    }
+
+    /// `POST /api/movimientos` (201 REGISTRADO, 200 DUPLICADO, 409 SALDO_INSUFICIENTE, 403 ajuste sin permiso).
+    pub fn registrar_movimiento(&self, m: &MovimientoReq) -> Result<MovimientoResp, ApiError> {
+        self.leer(self.agente.post(&self.url("/api/movimientos")).set("X-Rol", &self.rol).send_json(m))
+    }
+
+    pub fn historial(&self, sku: &str, almacen: &str) -> Result<Vec<MovimientoHist>, ApiError> {
+        self.leer(self.agente.get(&self.url("/api/movimientos")).query("sku", sku).query("almacenId", almacen).query("limite", "50").call())
+    }
+
+    /// `GET /api/existencias?almacenId=`: saldo y alerta de todos los productos activos.
+    pub fn existencias_almacen(&self, almacen: &str) -> Result<Vec<Existencia>, ApiError> {
+        self.leer(self.agente.get(&self.url("/api/existencias")).query("almacenId", almacen).call())
     }
 
     fn leer<T: for<'de> Deserialize<'de>>(&self, r: Result<ureq::Response, ureq::Error>) -> Result<T, ApiError> {
@@ -230,7 +307,7 @@ fn traducir(code: u16, p: Problema) -> ApiError {
     match code {
         400 => ApiError::Validacion { detalle, campos: p.errores.unwrap_or_default() },
         404 => ApiError::NoEncontrado(detalle),
-        409 | 422 => ApiError::Negocio { codigo: p.codigo.or(p.title).unwrap_or_else(|| "CONFLICTO".into()), detalle },
+        403 | 409 | 422 => ApiError::Negocio { codigo: p.codigo.or(p.title).unwrap_or_else(|| "CONFLICTO".into()), detalle },
         _ => ApiError::Servidor(detalle),
     }
 }
@@ -413,4 +490,103 @@ pub struct AsistenteResp {
     pub respuesta: Option<String>,
     pub validacion_ia: bool,
     pub detalle_validacion_ia: Option<String>,
+}
+
+// A6: catálogo, proveedores y movimientos
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProductoDet {
+    pub sku: String,
+    pub nombre: String,
+    pub id_categoria: Option<i32>,
+    pub categoria: Option<String>,
+    pub id_unidad: Option<i32>,
+    pub unidad: Option<String>,
+    pub punto_pedido: f64,
+    pub estado: String,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProductoReq {
+    pub sku: Option<String>,
+    pub nombre: String,
+    pub id_categoria: Option<i32>,
+    pub id_unidad: i32,
+    pub punto_pedido: serde_json::Number,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CatalogoItem {
+    pub id: i32,
+    pub nombre: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Proveedor {
+    pub id: i32,
+    pub razon_social: String,
+    pub contacto: Option<String>,
+    pub estado: String,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProveedorReq {
+    pub razon_social: String,
+    pub contacto: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Operacion {
+    pub resultado: String,
+    pub mensaje: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MovimientoReq {
+    pub tipo: String,
+    pub sku: String,
+    pub almacen_id: String,
+    /// Número JSON exacto (texto decimal validado, sin pasar por f64).
+    pub cantidad: serde_json::Number,
+    pub referencia: String,
+    pub motivo: Option<String>,
+    pub usuario: String,
+    pub autorizado_por: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MovimientoResp {
+    #[allow(dead_code)]
+    pub id: Option<i64>,
+    pub resultado: String,
+    pub tipo: String,
+    pub sku: String,
+    pub almacen_id: String,
+    pub cantidad: f64,
+    pub saldo_anterior: f64,
+    pub saldo_nuevo: f64,
+    pub disponible: f64,
+    pub punto_pedido: f64,
+    pub alerta_reposicion: bool,
+    pub mensaje: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MovimientoHist {
+    #[allow(dead_code)]
+    pub id: i64,
+    pub fecha: String,
+    pub tipo: String,
+    pub efecto: f64,
+    pub origen: Option<String>,
+    pub referencia: String,
+    pub usuario: Option<String>,
+    pub autorizado_por: Option<String>,
 }

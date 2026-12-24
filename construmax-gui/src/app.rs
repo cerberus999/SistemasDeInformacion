@@ -12,6 +12,7 @@ use std::thread;
 use eframe::egui::{self, Color32, RichText};
 
 use crate::api::{Almacen, ApiError, Cliente, Existencia, Orden, OrdenResumen, Producto, RecepcionOk, SolicitudRecepcion, campo_formulario, ReposicionReq, ReposicionResp, AsistenteReq, AsistenteResp};
+use crate::gestion::{self, Gestion};
 use crate::sim_ui::{self, Accion};
 use crate::simulacion::Simulacion;
 use crate::validation as v;
@@ -22,6 +23,10 @@ const ROJO: Color32 = Color32::from_rgb(235, 87, 80);
 
 #[derive(Clone, Copy, PartialEq)]
 enum Pestana {
+    Catalogo,
+    Proveedores,
+    Movimientos,
+    Inventario,
     Recepcion,
     Existencias,
     ReposicionAsistente,
@@ -162,6 +167,9 @@ pub struct App {
     // Simulación de compras y reposición
     sim: Simulacion,
     sim_vista: sim_ui::Vista,
+
+    // A6: catálogo, proveedores, movimientos e inventario
+    gestion: Gestion,
 }
 
 impl App {
@@ -171,7 +179,7 @@ impl App {
             cliente: Cliente::nuevo(base),
             tx,
             rx,
-            pestana: Pestana::Recepcion,
+            pestana: Pestana::Catalogo,
             ordenes: Vec::new(),
             cargando_ordenes: false,
             orden_sel: None,
@@ -225,6 +233,7 @@ impl App {
             asistente_msg: None,
             sim: Simulacion::default(),
             sim_vista: sim_ui::Vista::default(),
+            gestion: Gestion::nueva(),
         }
     }
 
@@ -707,7 +716,7 @@ impl App {
                             v::fmt_milli(v::f64_a_milli(e.disponible)),
                         ));
                         if e.alerta_reposicion {
-                            ui.label(RichText::new("Alerta de reposición: disponible ≤ punto de pedido.").color(AMBAR));
+                            ui.label(RichText::new("Alerta de reposición: físico ≤ punto de pedido (RN-06).").color(AMBAR));
                         }
                     }
                 }
@@ -1066,7 +1075,7 @@ impl App {
                     });
                     ui.add_space(4.0);
                     if e.alerta_reposicion {
-                        ui.label(RichText::new("ALERTA: disponible ≤ punto de pedido").color(AMBAR).strong());
+                        ui.label(RichText::new("ALERTA: físico ≤ punto de pedido (RN-06)").color(AMBAR).strong());
                     } else {
                         ui.label(RichText::new("Sin alerta").color(VERDE));
                     }
@@ -1230,14 +1239,19 @@ impl eframe::App for App {
             self.cargar_saldo_sim(ctx);
         }
         self.procesar_mensajes(ctx);
+        self.gestion.actualizar(ctx, &self.cliente);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         egui::Panel::top("barra").show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.heading("CONSTRUMAX");
-                ui.label(RichText::new("Inventario · Prototipo A4").weak());
+                ui.label(RichText::new("Inventario · A6").weak());
                 ui.separator();
+                ui.selectable_value(&mut self.pestana, Pestana::Catalogo, "Productos (P1)");
+                ui.selectable_value(&mut self.pestana, Pestana::Proveedores, "Proveedores (P2)");
+                ui.selectable_value(&mut self.pestana, Pestana::Movimientos, "Movimientos (P3)");
+                ui.selectable_value(&mut self.pestana, Pestana::Inventario, "Inventario y alertas (P4/P5)");
                 ui.selectable_value(&mut self.pestana, Pestana::Recepcion, "Recepción (P3)");
                 ui.selectable_value(&mut self.pestana, Pestana::Existencias, "Existencias (P4/P7)");
                 ui.selectable_value(&mut self.pestana, Pestana::ReposicionAsistente, "A5 Reposición/IA");
@@ -1249,6 +1263,17 @@ impl eframe::App for App {
                 ui.selectable_value(&mut self.pestana, Pestana::Alertas, RichText::new(titulo_alertas).color(if abiertas > 0 { AMBAR } else { ui.visuals().text_color() }));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(RichText::new(format!("API: {}", self.cliente.base())).weak());
+                    let mut rol = self.cliente.rol().to_string();
+                    egui::ComboBox::from_id_salt("rol").selected_text(&rol).width(150.0).show_ui(ui, |ui| {
+                        for r in gestion::ROLES {
+                            ui.selectable_value(&mut rol, r.to_string(), r);
+                        }
+                        ui.selectable_value(&mut rol, "INVITADO".to_string(), "INVITADO (sin permisos)");
+                    });
+                    if rol != self.cliente.rol() {
+                        self.cliente.fijar_rol(&rol);
+                    }
+                    ui.label("Rol:");
                 });
             });
         });
@@ -1256,6 +1281,10 @@ impl eframe::App for App {
         let mut accion_sim = None;
         egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| match self.pestana {
+                Pestana::Catalogo => self.gestion.ui_catalogo(ui, &self.cliente),
+                Pestana::Proveedores => self.gestion.ui_proveedores(ui, &self.cliente),
+                Pestana::Movimientos => self.gestion.ui_movimientos(ui, &self.cliente),
+                Pestana::Inventario => self.gestion.ui_inventario(ui, &self.cliente),
                 Pestana::Recepcion => self.ui_recepcion(ui),
                 Pestana::Existencias => self.ui_existencias(ui),
                 Pestana::ReposicionAsistente => self.ui_reposicion_asistente(ui),

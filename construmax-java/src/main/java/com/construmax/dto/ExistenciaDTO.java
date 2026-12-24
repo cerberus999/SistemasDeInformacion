@@ -4,7 +4,7 @@ import lombok.*;
 
 import java.math.BigDecimal;
 
-/** Saldo de un producto en un almacén frente a su punto de pedido (RF-07, RN-05). */
+/** Saldo de un producto en un almacén frente a su punto de pedido (RF-07, RN-06). */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -30,9 +30,12 @@ public class ExistenciaDTO {
     /** Saldo disponible: fisico - comprometidos. */
     private BigDecimal disponible;
 
-    /** Punto de pedido del producto; con disponible <= puntoPedido hay alerta (RN-05). */
+    /** Punto de pedido del producto; con físico <= puntoPedido hay alerta (RN-06). */
     private BigDecimal puntoPedido;
 
-    /** True si el disponible llegó o cayó por debajo del punto de pedido. */
+    /** Unidad de medida base del producto. */
+    private String unidad;
+
+    /** True si el físico llegó o cayó por debajo del punto de pedido (misma regla que el motor). */
     private boolean alertaReposicion;
 }

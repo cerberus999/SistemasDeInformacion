@@ -1,0 +1,6 @@
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 9.335 s <<< FAILURE! -- in com.construmax.integracion.ReposicionPersistenciaTest
+[ERROR] com.construmax.integracion.ReposicionPersistenciaTest.alertaCoherenteEntreExistenciaYMotor -- Time elapsed: 1.071 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: expected: <false> but was: <true>
+[ERROR]   ReposicionPersistenciaTest.alertaCoherenteEntreExistenciaYMotor:107 expected: <false> but was: <true>
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE

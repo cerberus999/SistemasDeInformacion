@@ -206,6 +206,7 @@ public class RecepcionService {
                 .cantidad(lineaReq.getCantidadRecibida())
                 .origen(recepcion.getId())
                 .idempotencyKey(idempotencyKey)
+                .usuario(recepcion.getUsuario())
                 .fecha(OffsetDateTime.now())
                 .build();
         movimientoRepo.save(mov);

@@ -131,7 +131,7 @@ public class ReposicionService {
         BigDecimal s = d.multiply(BigDecimal.valueOf(L)).add(ss);
         BigDecimal Smax = d.multiply(BigDecimal.valueOf(L + R)).add(ss);
         BigDecimal brecha = Smax.subtract(P).max(BigDecimal.ZERO);
-        boolean alertaStock = fisico.compareTo(nvl(puntoPedido, BigDecimal.ZERO)) <= 0;
+        boolean alertaStock = ExistenciaService.hayAlerta(fisico, nvl(puntoPedido, BigDecimal.ZERO));
         boolean alertaCritica = disponible.compareTo(nvl(umbralCritico, nvl(puntoPedido, BigDecimal.ZERO))) <= 0;
         boolean debeReponer = P.compareTo(s) <= 0;
 

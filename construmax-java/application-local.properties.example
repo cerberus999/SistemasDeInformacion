@@ -1,0 +1,11 @@
+# Copie este archivo a application-local.properties y ajuste los valores de su máquina.
+# Las variables de entorno con el mismo nombre tienen prioridad.
+DB_URL=jdbc:postgresql://localhost:5432/construmax
+DB_USER=postgres
+DB_PASSWORD=
+# Base de pruebas (la recrea Flyway en cada prueba de persistencia)
+TEST_DB_URL=jdbc:postgresql://localhost:5432/construmax_test
+# IA local opcional
+AI_BASE_URL=http://127.0.0.1:11434/v1
+AI_MODEL=qwen2.5-coder:3b
+AI_TIMEOUT_MS=120000

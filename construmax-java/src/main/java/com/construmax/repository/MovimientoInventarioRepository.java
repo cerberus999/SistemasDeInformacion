@@ -39,4 +39,18 @@ public interface MovimientoInventarioRepository extends JpaRepository<Movimiento
     Optional<BigDecimal> sumarSaldoPorSkuYAlmacen(
             @Param("sku")       String sku,
             @Param("almacenId") String almacenId);
+
+    /** Historial de un producto en un almacén, del más reciente al más antiguo. */
+    @Query("""
+            SELECT m FROM MovimientoInventario m
+            WHERE m.producto.sku = :sku
+              AND m.almacenId    = :almacenId
+            ORDER BY m.fecha DESC, m.id DESC
+            """)
+    java.util.List<MovimientoInventario> historial(
+            @Param("sku")       String sku,
+            @Param("almacenId") String almacenId,
+            org.springframework.data.domain.Pageable pagina);
+
+    long countByProductoSkuAndAlmacenId(String sku, String almacenId);
 }

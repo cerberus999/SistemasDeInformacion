@@ -17,8 +17,12 @@ public class AsistenteController {
     public AsistenteController(AsistenteService service) { this.service = service; }
 
     @PostMapping("/consultar")
-    @Operation(summary = "Consulta existencia o reposición. Usa IA si está configurada; fallback local ante falla.")
-    public ResponseEntity<AsistenteResponseDTO> consultar(@Valid @RequestBody AsistenteRequestDTO req) {
+    @Operation(summary = "Consulta existencia o reposición (cabecera X-Rol obligatoria). Usa IA si está configurada; respaldo local ante falla. 403 ACCESO_DENEGADO si el rol no tiene permiso.")
+    public ResponseEntity<AsistenteResponseDTO> consultar(
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-Rol", required = false) String rol,
+            @Valid @RequestBody AsistenteRequestDTO req) {
+        // Autorización antes de leer datos: un rol sin permiso no recibe cifras (caso I07).
+        com.construmax.service.PermisoAsistente.verificar(rol, req.getTipoConsulta());
         return ResponseEntity.ok(service.consultar(req));
     }
 }
